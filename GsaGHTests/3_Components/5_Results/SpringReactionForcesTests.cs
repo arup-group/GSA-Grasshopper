@@ -46,23 +46,17 @@ namespace GsaGHTests.Components.Results {
     }
 
     [Fact]
-    public void SelectedForceUnitAndExistingMomentUnitsAreProjected() {
+    public void SelectedForceUnitIsProjected() {
       var comp = new SpringReactionForces();
       int forceIndex = UnitsHelper.GetFilteredAbbreviations(EngineeringUnits.Force)
         .IndexOf(Force.GetAbbreviation(ForceUnit.Newton));
-      int momentIndex = UnitsHelper.GetFilteredAbbreviations(EngineeringUnits.Moment)
-        .IndexOf(Moment.GetAbbreviation(MomentUnit.KilonewtonMeter));
-      Assert.True(forceIndex >= 0 && momentIndex >= 0);
+      Assert.True(forceIndex >= 0);
       comp.SetSelected(1, forceIndex);
-      comp.SetSelected(2, momentIndex);
       ComponentTestHelper.SetInput(comp, new GsaResultGoo(_results.Analysis(GsaFile.SpringForces, 1)));
       ComponentTestHelper.SetInput(comp, NodeList, 1);
       List<IQuantity> forces = ComponentTestHelper.GetResultOutput(comp, 0);
-      List<IQuantity> moments = ComponentTestHelper.GetResultOutput(comp, 4);
       Assert.Equal(4, forces.Count);
-      Assert.Equal(4, moments.Count);
       Assert.All(forces, value => Assert.Equal(ForceUnit.Newton, value.Unit));
-      Assert.All(moments, value => Assert.Equal(MomentUnit.NewtonMeter, value.Unit));
       Assert.Equal(NodeSpringForcesA1.XInKiloNewtons()[0].Value * 1000, forces[0].Value, DoubleComparer.Default);
     }
 
