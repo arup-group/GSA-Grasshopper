@@ -1,45 +1,29 @@
-﻿using System.Collections.Concurrent;
-using System.Collections.ObjectModel;
-using System.Linq;
+using System.Collections.Generic;
 
 using GsaGH.Parameters.Results;
-
-using GsaGHTests.Helper;
 
 using Xunit;
 
 namespace GsaGHTests.Parameters.Results {
-  [Collection("GrasshopperFixture collection")]
   public class NodeResultsCacheTests {
-
     [Fact]
     public void GetMissingKeysEmptyTest() {
-      // Assemble
-      var result = (GsaResult)GsaResultTests.AnalysisCaseResult(GsaFile.SteelDesignComplex, 1);
+      var cache = new Dictionary<int, IList<IDisplacement>>();
 
-      // Act
-      ReadOnlyCollection<int> nodeIds = result.NodeIds("442");
-      ConcurrentBag<int> missingIds
-        = result.NodeDisplacements.Cache.GetMissingKeys(nodeIds);
-      Assert.Single(missingIds);
-      Assert.Equal(442, missingIds.First());
+      var missingIds = cache.GetMissingKeys(new[] { 442 });
+
+      Assert.Equal(442, Assert.Single(missingIds));
     }
 
     [Fact]
     public void GetMissingKeysUpdateTest() {
-      // Assemble
-      var result = (GsaResult)GsaResultTests.AnalysisCaseResult(GsaFile.SteelDesignComplex, 1);
+      var cache = new Dictionary<int, IList<IDisplacement>> {
+        { 442, new List<IDisplacement>() },
+      };
 
-      // Act
-      ReadOnlyCollection<int> nodeIds = result.NodeIds("442");
-      IEntity0dResultSubset<IDisplacement, ResultVector6<Entity0dExtremaKey>> resultSet
-        = result.NodeDisplacements.ResultSubset(nodeIds);
-      nodeIds = result.NodeIds("444");
-      ConcurrentBag<int> missingIds
-        = result.NodeDisplacements.Cache.GetMissingKeys(nodeIds);
+      var missingIds = cache.GetMissingKeys(new[] { 442, 444 });
 
-      Assert.Single(missingIds);
-      Assert.Equal(444, missingIds.First());
+      Assert.Equal(444, Assert.Single(missingIds));
     }
   }
 }

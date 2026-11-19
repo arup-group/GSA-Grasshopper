@@ -1,53 +1,41 @@
-﻿using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.Linq;
 
 using GsaGH.Parameters.Results;
 
-using GsaGHTests.Helper;
-
+using Moq;
 using Xunit;
 
 namespace GsaGHTests.Parameters.Results {
-  [Collection("GrasshopperFixture collection")]
   public class Element1dResultSubsetTests {
-
     [Fact]
     public void GetMissingKeysTests() {
-      // Assemble
-      var result = (GsaResult)GsaResultTests.AnalysisCaseResult(GsaFile.SteelDesignComplex, 1);
+      var cache = CreateCache();
+      var positions = new ReadOnlyCollection<double>(new[] { 0.0, 1.0 });
 
-      // Act
-      ReadOnlyCollection<int> elementIds = result.ElementIds("1", 1);
-      IEntity1dResultSubset<IDisplacement, ResultVector6<Entity1dExtremaKey>> resultSet
-        = result.Element1dDisplacements.ResultSubset(elementIds, 1);
+      var missingIds = cache.GetMissingKeysAndPositions(new[] { 2 }, positions);
 
-      // Assert
-      var positions = new ReadOnlyCollection<double>(new Collection<double>() { 0.0, 1.0 });
-      var newKeys = new Collection<int>() { 2 };
-      ConcurrentBag<int> missingIds = result.Element1dDisplacements.Cache.
-        GetMissingKeysAndPositions<IDisplacement>(newKeys, positions);
-      Assert.Single(missingIds);
-      Assert.Equal(newKeys[0], missingIds.First());
+      Assert.Equal(2, Assert.Single(missingIds));
     }
 
     [Fact]
     public void GetMissingKeysAndPositionsTests() {
-      // Assemble
-      var result = (GsaResult)GsaResultTests.AnalysisCaseResult(GsaFile.SteelDesignComplex, 1);
+      var cache = CreateCache();
+      var positions = new ReadOnlyCollection<double>(new[] { 0.0, 1.0 });
 
-      // Act
-      ReadOnlyCollection<int> elementIds = result.ElementIds("1", 1);
-      IEntity1dResultSubset<IDisplacement, ResultVector6<Entity1dExtremaKey>> resultSet
-        = result.Element1dDisplacements.ResultSubset(elementIds, 1);
+      var missingIds = cache.GetMissingKeysAndPositions(new[] { 1 }, positions);
 
-      // Assert
-      var positions = new ReadOnlyCollection<double>(new Collection<double>() { 0.0, 1.0 });
-      var newKeys = new Collection<int>() { 1 };
-      ConcurrentBag<int> missingIds = result.Element1dDisplacements.Cache.
-        GetMissingKeysAndPositions<IDisplacement>(newKeys, positions);
-      Assert.Single(missingIds);
-      Assert.Equal(newKeys[0], missingIds.First());
+      Assert.Equal(1, Assert.Single(missingIds));
+    }
+
+    private static Dictionary<int, IList<IEntity1dQuantity<IDisplacement>>> CreateCache() {
+      var quantity = new Mock<IEntity1dQuantity<IDisplacement>>();
+      quantity.SetupGet(x => x.Results).Returns(new Dictionary<double, IDisplacement> {
+        { 0.0, null },
+      });
+      return new Dictionary<int, IList<IEntity1dQuantity<IDisplacement>>> {
+        { 1, new List<IEntity1dQuantity<IDisplacement>> { quantity.Object } },
+      };
     }
   }
 }
