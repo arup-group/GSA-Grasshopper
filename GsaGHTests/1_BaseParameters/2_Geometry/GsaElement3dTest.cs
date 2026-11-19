@@ -46,7 +46,12 @@ namespace GsaGHTests.Parameters {
       mesh.Faces.AddFace(2, 0, 3);
       mesh.Ngons.AddNgon(MeshNgon.Create(
         new List<int> { 0, 1, 2, 3 }, new List<int> { 0, 1, 2, 3 }));
-      return new GsaElement3d(mesh);
+      var property = new GsaProperty3d(
+        new GsaCustomMaterial(GsaMaterialTest.TestAnalysisMaterial(), 99));
+      property.ApiProp3d.Name = "Tetrahedron property";
+      return new GsaElement3d(mesh) {
+        Prop3ds = new List<GsaProperty3d> { property },
+      };
     }
 
     [Fact]
@@ -61,6 +66,11 @@ namespace GsaGHTests.Parameters {
       Assert.Equal(original.ApiElements[0].Type, Assert.Single(duplicate.ApiElements).Type);
       Assert.Equal(Assert.Single(original.TopoInt), Assert.Single(duplicate.TopoInt));
       Assert.Equal(Assert.Single(original.FaceInt), Assert.Single(duplicate.FaceInt));
+      GsaProperty3d property = Assert.Single(duplicate.Prop3ds);
+      Assert.Equal("Tetrahedron property", property.ApiProp3d.Name);
+      Assert.Equal("myMat", property.Material.Name);
+      Assert.Equal(205000, property.Material.AnalysisMaterial.ElasticModulus);
+      Assert.Equal(7800, property.Material.AnalysisMaterial.Density);
       Assert.NotSame(original.Topology, duplicate.Topology);
       Assert.NotSame(original.ApiElements[0], duplicate.ApiElements[0]);
       duplicate.ApiElements[0].Group = 42;
