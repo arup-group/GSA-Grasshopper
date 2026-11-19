@@ -133,14 +133,17 @@ namespace GsaGHTests.Helpers.GH {
 
     [Fact]
     public void GetGeometryFromElement3dTest() {
-      var goo = (GsaElement3dGoo)ComponentTestHelper.GetOutput(
-        CreateElementsFromMembersTests.ComponentMother(), 3);
+      var goo = new GsaElement3dGoo(GsaElement3dTest.CreateSingleTetrahedron());
       var comp = new CreateModel();
       ComponentTestHelper.SetInput(comp, goo, 2);
       var modelGoo = (GsaModelGoo)ComponentTestHelper.GetOutput(comp);
       Assert.Empty(comp.RuntimeMessages(GH_RuntimeMessageLevel.Remark));
       Assert.Empty(comp.RuntimeMessages(GH_RuntimeMessageLevel.Warning));
       Assert.Empty(comp.RuntimeMessages(GH_RuntimeMessageLevel.Error));
+      Element element = Assert.Single(modelGoo.Value.ApiModel.Elements()).Value;
+      Assert.Equal(ElementType.TETRA4, element.Type);
+      Assert.Equal(4, element.Topology.Count);
+      Assert.Equal(4, modelGoo.Value.ApiModel.Nodes().Count);
     }
 
     [Fact]
