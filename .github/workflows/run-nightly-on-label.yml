@@ -1,0 +1,30 @@
+name: Run nightly pipeline on label
+permissions:
+  contents: read
+
+# Azure Pipelines ignores label events, so post an `/azp run` comment to start the
+# nightly (GSA release-branch) pipeline when the 'run-nightly' label is added.
+# pull_request_target: secrets are available for fork PRs; no PR code is checked out.
+on:
+  pull_request_target:
+    types: [labeled]
+    branches:
+      - main
+
+jobs:
+  trigger-nightly:
+    if: github.event.label.name == 'run-nightly'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Comment /azp run
+        env:
+          # PAT of a user with write access; Azure ignores /azp comments from github-actions[bot]
+          GH_TOKEN: ${{ secrets.AZP_TRIGGER_TOKEN }}
+          PIPELINE: ${{ vars.AZP_NIGHTLY_PIPELINE_NAME }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          if [ -z "$PIPELINE" ]; then
+            echo "::error::Repository variable AZP_NIGHTLY_PIPELINE_NAME is not set"
+            exit 1
+          fi
+          gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body "/azp run $PIPELINE"
