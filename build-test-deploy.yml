@@ -2,7 +2,6 @@
 # Runs against GSA latest on every PR to main, and on merge to main (tests for codecov baseline + release).
 
 trigger:
-  batch: true
   branches:
     include:
     - main
