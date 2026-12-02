@@ -3,7 +3,7 @@
 #   - nightly on main (only if there are new commits)
 #   - on pushes to release/*
 #   - on PRs to main only when the PR has the 'run-nightly' label
-#     (.github/workflows/run-nightly-on-label.yml triggers the run when the label is added)
+#     (add the label, then push or comment '/azp run <this pipeline>' to start the run)
 
 trigger:
   branches:
