@@ -1,5 +1,8 @@
 # https://aka.ms/yaml
-# Runs against GSA latest on every PR to main, and on merge to main (tests for codecov baseline + release).
+# Runs against GSA latest:
+#   - on every PR to main, and on merge to main (tests for codecov baseline + release)
+#   - on PRs to dev only when the PR has the 'run-latest' label
+#     (add the label, then push or comment '/azp run <this pipeline>' to start the run)
 
 trigger:
   branches:
@@ -10,6 +13,7 @@ pr:
   branches:
     include:
     - main
+    - dev
 
 variables:
   - group: s3PushInstallers
@@ -26,7 +30,7 @@ steps:
 - checkout: self
   fetchDepth: 0
 
-- powershell: ./ci/detect-changes.ps1 -RequiredLabel ''
+- powershell: ./ci/detect-changes.ps1 -RequiredLabel 'run-latest' -LabelRequiredForTargets 'dev'
   displayName: 'Detect changes'
 
 - powershell: |

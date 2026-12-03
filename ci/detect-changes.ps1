@@ -1,7 +1,6 @@
 <#
   Decides how much of the build/test pipeline to run and sets the RUN_TIER pipeline variable.
-    none : nothing to build or test (docs/meta-only change, or required PR label missing
-           on a PR into a non-exempt target branch)
+    none : nothing to build or test (docs/meta-only change, or required PR label missing)
     docs : build only, no GSA install and no tests
     full : everything
   Only pull request builds are tiered; CI pushes, schedules and manual runs are always 'full'.
@@ -9,8 +8,8 @@
 param(
   # When set, PR builds only run if the PR carries this GitHub label
   [string]$RequiredLabel = '',
-  # PRs into these target branches skip the label check
-  [string[]]$LabelExemptTargets = @()
+  # Only require the label on PRs into these target branches (empty = all targets)
+  [string[]]$LabelRequiredForTargets = @()
 )
 
 $noneRules = @(
@@ -63,7 +62,8 @@ if ($env:BUILD_REASON -ne 'PullRequest') {
 }
 
 $targetBranch = "$env:SYSTEM_PULLREQUEST_TARGETBRANCH" -replace '^refs/heads/', ''
-if ($RequiredLabel -and $LabelExemptTargets -notcontains $targetBranch) {
+$labelApplies = $LabelRequiredForTargets.Count -eq 0 -or $LabelRequiredForTargets -contains $targetBranch
+if ($RequiredLabel -and $labelApplies) {
   $hasLabel = Test-PullRequestLabel $RequiredLabel
   if ($null -eq $hasLabel) {
     Write-Output "##vso[task.logissue type=warning]Could not read PR labels. Running anyway."

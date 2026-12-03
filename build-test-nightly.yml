@@ -1,15 +1,14 @@
 # https://aka.ms/yaml
 # Runs against the GSA release-branch build:
 #   - nightly on main (only if there are new commits)
-#   - on pushes to release/*
+#   - on pushes to dev and every PR to dev (no label needed)
 #   - on PRs to main only when the PR has the 'run-nightly' label
 #     (add the label, then push or comment '/azp run <this pipeline>' to start the run)
-#   - on every PR to dev (no label needed)
 
 trigger:
   branches:
     include:
-    - release/*
+    - dev
 
 pr:
   branches:
@@ -40,7 +39,7 @@ steps:
 - checkout: self
   fetchDepth: 0
 
-- powershell: ./ci/detect-changes.ps1 -RequiredLabel 'run-nightly' -LabelExemptTargets 'dev'
+- powershell: ./ci/detect-changes.ps1 -RequiredLabel 'run-nightly' -LabelRequiredForTargets 'main'
   displayName: 'Detect changes'
 
 - powershell: |
