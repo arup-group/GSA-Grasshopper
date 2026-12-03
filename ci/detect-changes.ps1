@@ -33,6 +33,7 @@ function Get-RunTier([string[]]$files) {
   return $tier
 }
 
+# Returns $true/$false, or $null when the labels could not be read
 function Test-PullRequestLabel([string]$label) {
   $repo = $env:BUILD_REPOSITORY_NAME
   $number = $env:SYSTEM_PULLREQUEST_PULLREQUESTNUMBER
@@ -41,35 +42,39 @@ function Test-PullRequestLabel([string]$label) {
     $labels = Invoke-RestMethod -Uri $uri -Headers @{ 'User-Agent' = 'azure-pipelines' } -UseBasicParsing
     return [bool]($labels | Where-Object { $_.name -eq $label })
   } catch {
-    Write-Host "##vso[task.logissue type=warning]Could not read labels from $uri ($_). Running anyway."
-    return $true
+    return $null
   }
 }
 
-function Set-Tier([string]$tier, [string]$reason) {
-  Write-Host "RUN_TIER=$tier ($reason)"
-  Write-Host "##vso[task.setvariable variable=RUN_TIER]$tier"
+function Write-Tier([string]$tier, [string]$reason) {
+  Write-Output "RUN_TIER=$tier ($reason)"
+  Write-Output "##vso[task.setvariable variable=RUN_TIER]$tier"
 }
 
 # Allow dot-sourcing for local testing without side effects
 if ($MyInvocation.InvocationName -eq '.') { return }
 
 if ($env:BUILD_REASON -ne 'PullRequest') {
-  Set-Tier 'full' "build reason '$env:BUILD_REASON'"
+  Write-Tier 'full' "build reason '$env:BUILD_REASON'"
   return
 }
 
-if ($RequiredLabel -and -not (Test-PullRequestLabel $RequiredLabel)) {
-  Set-Tier 'none' "PR has no '$RequiredLabel' label"
-  return
+if ($RequiredLabel) {
+  $hasLabel = Test-PullRequestLabel $RequiredLabel
+  if ($null -eq $hasLabel) {
+    Write-Output "##vso[task.logissue type=warning]Could not read PR labels. Running anyway."
+  } elseif (-not $hasLabel) {
+    Write-Tier 'none' "PR has no '$RequiredLabel' label"
+    return
+  }
 }
 
 # PR builds check out the merge commit; its first parent is the target branch tip
 $files = git diff --name-only HEAD^1 HEAD
 if ($LASTEXITCODE -ne 0) {
-  Set-Tier 'full' 'could not diff against target branch'
+  Write-Tier 'full' 'could not diff against target branch'
   return
 }
-Write-Host "Changed files:"
-$files | ForEach-Object { Write-Host "  $_" }
-Set-Tier (Get-RunTier $files) 'changed files'
+Write-Output "Changed files:"
+$files | ForEach-Object { Write-Output "  $_" }
+Write-Tier (Get-RunTier $files) 'changed files'
