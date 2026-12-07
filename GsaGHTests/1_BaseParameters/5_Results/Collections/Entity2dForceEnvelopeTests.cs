@@ -19,29 +19,31 @@ using Xunit;
 namespace GsaGHTests.Parameters.Results {
   [Collection("GrasshopperFixture collection")]
   public class Entity2dForceEnvelopeTests {
-    [Theory]
-    [ClassData(typeof(TestDataGenerator))]
-    public void Element2dForceEnvelopeTest(
-      ResultTensor2InAxis component, EnvelopeMethod envelope) {
+    [Fact]
+    public void Element2dForceEnvelopeTest() {
       // Assemble
       var result = (GsaResult)GsaResultTests.CombinationCaseResult(GsaFile.Element2dSimple, 2);
-      List<double> expectedP1 = ExpectedForcesC2p1Values(component);
-      List<double> expectedP2 = ExpectedForcesC2p2Values(component);
 
       // Act
       ReadOnlyCollection<int> elementIds = result.ElementIds("420 430 440 445", 2);
       IMeshResultSubset<IMeshQuantity<IForce2d>, IForce2d, ResultTensor2InAxis<Entity2dExtremaKey>> resultSet
         = result.Element2dForces.ResultSubset(elementIds);
 
-      ConcurrentDictionary<int, IList<IQuantity>> values = ResultsUtility.GetResultComponent(
-        resultSet.Subset, Selector(component), result.SelectedPermutationIds, envelope);
+      foreach (object[] test in new TestDataGenerator()) {
+        var component = (ResultTensor2InAxis)test[0];
+        var envelope = (EnvelopeMethod)test[1];
+        List<double> expectedP1 = ExpectedForcesC2p1Values(component);
+        List<double> expectedP2 = ExpectedForcesC2p2Values(component);
+        ConcurrentDictionary<int, IList<IQuantity>> values = ResultsUtility.GetResultComponent(
+          resultSet.Subset, Selector(component), result.SelectedPermutationIds, envelope);
 
-      int i = 0;
-      foreach (int elementId in elementIds) {
-        for (int vertex = 0; vertex < values[elementId].Count; vertex++) {
-          double expected = TestsResultHelper.Envelope(expectedP1[i], expectedP2[i++], envelope);
-          double actual = values[elementId][vertex].Value;
-          Assert.Equal(expected, actual, DoubleComparer.Default);
+        int i = 0;
+        foreach (int elementId in elementIds) {
+          for (int vertex = 0; vertex < values[elementId].Count; vertex++) {
+            double expected = TestsResultHelper.Envelope(expectedP1[i], expectedP2[i++], envelope);
+            double actual = values[elementId][vertex].Value;
+            Assert.Equal(expected, actual, DoubleComparer.Default);
+          }
         }
       }
     }
@@ -61,7 +63,7 @@ namespace GsaGHTests.Parameters.Results {
         var data = new List<object[]>();
         Array components = Enum.GetValues(typeof(ResultTensor2InAxis));
         Array envelopes = Enum.GetValues(typeof(EnvelopeMethod));
-        foreach (ResultVector6 component in components) {
+        foreach (ResultTensor2InAxis component in components) {
           foreach (EnvelopeMethod envelope in envelopes) {
             data.Add(new object[] {
               component, envelope
