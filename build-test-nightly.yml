@@ -1,9 +1,28 @@
 # https://aka.ms/yaml
+# Runs against the GSA release-branch build:
+#   - nightly on main (only if there are new commits)
+#   - on pushes to dev and every PR to dev (no label needed)
+#   - on PRs to main only when the PR has the 'run-nightly' label
+#     (add the label, then push or comment '/azp run <this pipeline>' to start the run)
 
 trigger:
   branches:
     include:
-    - release/*
+    - dev
+
+pr:
+  branches:
+    include:
+    - main
+    - dev
+
+schedules:
+- cron: '0 2 * * *'
+  displayName: Nightly
+  branches:
+    include:
+    - main
+  always: false
 
 variables:
   - group: s3PushInstallers
@@ -17,12 +36,19 @@ workspace:
   clean: all
 
 steps:
+- checkout: self
+  fetchDepth: 0
+
+- powershell: ./ci/detect-changes.ps1 -RequiredLabel 'run-nightly' -LabelRequiredForTargets 'main'
+  displayName: 'Detect changes'
+
 - powershell: |
     Get-ChildItem *.msi -Recurse | Remove-Item
-    aws s3 cp s3://oasys-installer-store/GSA/nightly . --exclude "*" --include *Arup*.msi --recursive
+    aws s3 cp s3://oasys-installer-store/GSA/latest-release-branch . --exclude "*" --include *Arup*.msi --recursive
     Get-ChildItem *.msi | Rename-Item -NewName gsa.msi
-  displayName: 'Download GSA nightly'
+  displayName: 'Download GSA nightly release'
   failOnStderr: true
+  condition: and(succeeded(), eq(variables.RUN_TIER, 'full'))
 
 - powershell: |
     $apps = Get-ItemProperty @(
@@ -44,6 +70,7 @@ steps:
     }
   displayName: 'Uninstall existing GSA'
   failOnStderr: true
+  condition: and(succeeded(), eq(variables.RUN_TIER, 'full'))
 
 - powershell: |
     $installerPath = $(ls -r $(Pipeline.Workspace)\gsa.msi)
@@ -74,24 +101,29 @@ steps:
     }
   displayName: 'Install GSA'
   failOnStderr: true
+  condition: and(succeeded(), eq(variables.RUN_TIER, 'full'))
 
 - powershell: |
     & 'C:\Program Files\Oasys\*\GSA.exe' /Register
   displayName: 'Register GSA COM'
   failOnStderr: false
+  condition: and(succeeded(), eq(variables.RUN_TIER, 'full'))
 
 - powershell: |
     ./cleanRegistry.ps1
   displayName: 'Run Registry Cleaner'
   failOnStderr: true
+  condition: and(succeeded(), eq(variables.RUN_TIER, 'full'))
 
 - task: NuGetToolInstaller@1
+  condition: and(succeeded(), ne(variables.RUN_TIER, 'none'))
 
 - task: NuGetCommand@2
   displayName: 'Restoring NuGet packages'
   inputs:
     command: 'restore'
     restoreSolution: 'GsaGH.sln'
+  condition: and(succeeded(), ne(variables.RUN_TIER, 'none'))
 
 - task: VSBuild@1
   displayName: 'Building project in $(configuration)'
@@ -103,6 +135,7 @@ steps:
     clean: true
   env:
     MSBUILDDISABLENODEREUSE: 1
+  condition: and(succeeded(), ne(variables.RUN_TIER, 'none'))
 
 - powershell: |
     Write-Host "Killing any leftover Rhino or Grasshopper background processes..."
@@ -120,6 +153,7 @@ steps:
       GsaGHTests\bin\x64\Release\net48\GsaGHTests.dll
     resultsFolder: '$(System.DefaultWorkingDirectory)\results\gsagh'
     otherConsoleOptions: '--collect:"XPlat Code Coverage" /TestAdapterPath:"$(USERPROFILE)\.nuget\packages\coverlet.collector\6.0.2\build"'
+  condition: and(succeeded(), eq(variables.RUN_TIER, 'full'))
 
 - powershell: |
     $processes = @("GSA", "Gsa_Gui")
@@ -131,6 +165,7 @@ steps:
     }
   displayName: 'Clean Orphaned Oasys GSA Processes'
   continueOnError: true
+  condition: and(succeeded(), eq(variables.RUN_TIER, 'full'))
 
 - task: VSTest@3
   displayName: 'Integration test'
@@ -141,6 +176,7 @@ steps:
     resultsFolder: '$(System.DefaultWorkingDirectory)\results\integration'
     runInParallel: false
     otherConsoleOptions: '--collect:"XPlat Code Coverage" /TestAdapterPath:"$(USERPROFILE)\.nuget\packages\coverlet.collector\6.0.2\build"'
+  condition: and(succeeded(), eq(variables.RUN_TIER, 'full'))
 
 - powershell: |
     if (200 -ne (Invoke-WebRequest -Uri https://codecov.io/validate -Body (Get-Content -Raw -LiteralPath .\codecov.yml) -Method post -UseBasicParsing  | Select-Object StatusCode).StatusCode) {
@@ -152,6 +188,7 @@ steps:
     }
   displayName: Validate codecov.yml
   failOnStderr: true
+  condition: and(succeeded(), eq(variables.RUN_TIER, 'full'))
 
 - powershell: |
     $coverage_file_gsagh = (Resolve-Path $(System.DefaultWorkingDirectory)/results/gsagh/*/coverage.cobertura.xml).Path
@@ -170,16 +207,19 @@ steps:
     CODECOV_TOKEN: $(CODECOV_TOKEN)
   displayName: Upload Code Coverage to codecovio
   failOnStderr: true
+  condition: and(succeeded(), eq(variables.RUN_TIER, 'full'))
 
 - publish: $(System.DefaultWorkingDirectory)\results\coverage_gsagh.xml
   displayName: Publish GsaGHTest xml to Azure
   artifact: GsaGHTestsCoverage
   continueOnError: true
+  condition: and(succeeded(), eq(variables.RUN_TIER, 'full'))
 
 - publish: $(System.DefaultWorkingDirectory)\results\coverage_integration.xml
   displayName: Publish IntegrationTest xml to Azure
   artifact: IntegrationTestsCoverage
   continueOnError: true
+  condition: and(succeeded(), eq(variables.RUN_TIER, 'full'))
 
 - powershell: |
     cd GsaGH\bin\x64\Release
@@ -206,11 +246,13 @@ steps:
     Copy-Item $yakCurrentVersName $(System.DefaultWorkingDirectory)\results\yak\$yakCurrentVersName
     Copy-Item $yakRh7Name $(System.DefaultWorkingDirectory)\results\yak\$yakRh7Name
   displayName: Package yak
+  condition: and(succeeded(), eq(variables.RUN_TIER, 'full'))
 
 - publish: $(System.DefaultWorkingDirectory)\results\yak\
   displayName: Publish Yak Package to Azure
   artifact: Yak Package
   continueOnError: false
+  condition: and(succeeded(), eq(variables.RUN_TIER, 'full'))
 
 - powershell: Remove-Item -Path C:\Users\**\AppData\Roaming\Grasshopper\Libraries\*.ghlink
   displayName: 'Delete orphan .ghlink files'
@@ -233,5 +275,5 @@ steps:
       Write-Error "Application could not be uninstalled. Error code $($app.ExitCode)"
       exit(1)
     }
-  condition: always()
+  condition: and(always(), eq(variables.RUN_TIER, 'full'))
   displayName: 'Uninstall Application'

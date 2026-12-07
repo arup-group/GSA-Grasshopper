@@ -15,6 +15,9 @@ using GsaGHTests.Helper;
 using GsaGHTests.Helpers;
 using GsaGHTests.Parameters.Results;
 
+using OasysGH.Units;
+using OasysGH.Units.Helpers;
+
 using OasysUnits;
 using OasysUnits.Units;
 
@@ -24,9 +27,14 @@ using NodeDisplacements = GsaGH.Components.NodeDisplacements;
 
 namespace GsaGHTests.Components.Results {
   [Collection("GrasshopperFixture collection")]
-  public class NodeDisplacementsTests {
+  public class NodeDisplacementsTests : IClassFixture<NodeResultTestFixture> {
 
     private static readonly string NodeList = "442 to 468";
+    private readonly NodeResultTestFixture _results;
+
+    public NodeDisplacementsTests(NodeResultTestFixture results) {
+      _results = results;
+    }
 
     [Fact]
     public void InvalidInputErrorTests() {
@@ -37,9 +45,24 @@ namespace GsaGHTests.Components.Results {
     }
 
     [Fact]
+    public void SelectedLengthUnitIsProjected() {
+      var comp = new NodeDisplacements();
+      int unitIndex = UnitsHelper.GetFilteredAbbreviations(EngineeringUnits.Length)
+        .IndexOf(Length.GetAbbreviation(LengthUnit.Meter));
+      Assert.True(unitIndex >= 0);
+      comp.SetSelected(1, unitIndex);
+      ComponentTestHelper.SetInput(comp, new GsaResultGoo(_results.Analysis(GsaFile.SteelDesignComplex, 1)));
+      ComponentTestHelper.SetInput(comp, NodeList, 1);
+      List<IQuantity> output = ComponentTestHelper.GetResultOutput(comp, 0);
+      Assert.Equal(NodeDisplacementsA1.XInMillimeter().Count, output.Count);
+      Assert.All(output, value => Assert.Equal(LengthUnit.Meter, value.Unit));
+      Assert.Equal(NodeDisplacementsA1.XInMillimeter()[0] / 1000, output[0].Value, DoubleComparer.Default);
+    }
+
+    [Fact]
     public void NodeDisplacementsNodeIdsFromAnalysisCaseTest() {
       // Assemble
-      var result = (GsaResult)GsaResultTests.AnalysisCaseResult(GsaFile.SteelDesignComplex, 1);
+      var result = _results.Analysis(GsaFile.SteelDesignComplex, 1);
 
       // Act
       ReadOnlyCollection<int> nodeIds = result.NodeIds(NodeList);
@@ -73,7 +96,7 @@ namespace GsaGHTests.Components.Results {
     [Fact]
     public void NodeDisplacementsNodeIdsFromcombinationCaseTest() {
       // Assemble
-      var result = (GsaResult)GsaResultTests.CombinationCaseResult(GsaFile.SteelDesignComplex, 4);
+      var result = _results.Combination(GsaFile.SteelDesignComplex, 4);
 
       // Act
       ReadOnlyCollection<int> nodeIds = result.NodeIds(NodeList);
@@ -115,7 +138,7 @@ namespace GsaGHTests.Components.Results {
     [InlineData(ResultVector6.Xxyyzz)]
     public void NodeDisplacementsMaxFromAnalysisCaseTest(ResultVector6 component) {
       // Assemble
-      var result = (GsaResult)GsaResultTests.AnalysisCaseResult(GsaFile.SteelDesignComplex, 1);
+      var result = _results.Analysis(GsaFile.SteelDesignComplex, 1);
       double expected = ExpectedAnalysisCaseValues(component).Max();
 
       // Act
@@ -141,7 +164,7 @@ namespace GsaGHTests.Components.Results {
     [InlineData(ResultVector6.Xxyyzz)]
     public void NodeDisplacementsMaxFromCombinationCaseTest(ResultVector6 component) {
       // Assemble
-      var result = (GsaResult)GsaResultTests.CombinationCaseResult(GsaFile.SteelDesignComplex, 4);
+      var result = _results.Combination(GsaFile.SteelDesignComplex, 4);
       double expected = Math.Max(ExpectedCombinationCaseC4p1Values(component).Max(),
         ExpectedCombinationCaseC4p2Values(component).Max());
 
@@ -168,7 +191,7 @@ namespace GsaGHTests.Components.Results {
     [InlineData(ResultVector6.Xxyyzz)]
     public void NodeDisplacementsMinFromAnalysisCaseTest(ResultVector6 component) {
       // Assemble
-      var result = (GsaResult)GsaResultTests.AnalysisCaseResult(GsaFile.SteelDesignComplex, 1);
+      var result = _results.Analysis(GsaFile.SteelDesignComplex, 1);
       double expected = ExpectedAnalysisCaseValues(component).Min();
 
       // Act
@@ -194,7 +217,7 @@ namespace GsaGHTests.Components.Results {
     [InlineData(ResultVector6.Xxyyzz)]
     public void NodeDisplacementsMinFromcombinationCaseTest(ResultVector6 component) {
       // Assemble
-      var result = (GsaResult)GsaResultTests.CombinationCaseResult(GsaFile.SteelDesignComplex, 4);
+      var result = _results.Combination(GsaFile.SteelDesignComplex, 4);
       double expected = Math.Min(ExpectedCombinationCaseC4p1Values(component).Min(),
         ExpectedCombinationCaseC4p2Values(component).Min());
 
@@ -222,7 +245,7 @@ namespace GsaGHTests.Components.Results {
     [InlineData(ResultVector6.Xxyyzz)]
     public void NodeDisplacementsValuesFromAnalysisCaseTest(ResultVector6 component) {
       // Assemble
-      var result = (GsaResult)GsaResultTests.AnalysisCaseResult(GsaFile.SteelDesignComplex, 1);
+      var result = _results.Analysis(GsaFile.SteelDesignComplex, 1);
       List<double> expected = ExpectedAnalysisCaseValues(component);
 
       // Act
@@ -232,6 +255,7 @@ namespace GsaGHTests.Components.Results {
       List<IQuantity> output = ComponentTestHelper.GetResultOutput(comp, (int)component);
 
       // Assert result values
+      Assert.Equal(expected.Count, output.Count);
       int i = 0;
       foreach (IQuantity value in output) {
         double x = value.As(Unit(component));
@@ -250,7 +274,7 @@ namespace GsaGHTests.Components.Results {
     [InlineData(ResultVector6.Xxyyzz)]
     public void NodeDisplacementsValuesFromCombinationCaseTest(ResultVector6 component) {
       // Assemble
-      var result = (GsaResult)GsaResultTests.CombinationCaseResult(GsaFile.SteelDesignComplex, 4);
+      var result = _results.Combination(GsaFile.SteelDesignComplex, 4);
       List<double> expectedP1 = ExpectedCombinationCaseC4p1Values(component);
       List<double> expectedP2 = ExpectedCombinationCaseC4p2Values(component);
 
@@ -262,6 +286,7 @@ namespace GsaGHTests.Components.Results {
       List<IQuantity> output = ComponentTestHelper.GetResultOutput(comp, (int)component, p1);
 
       // Assert result values
+      Assert.Equal(expectedP1.Count, output.Count);
       for (int i = 0; i < output.Count; i++) {
         double perm = output[i].As(Unit(component));
         Assert.Equal(expectedP1[i], perm, DoubleComparer.Default);
@@ -271,6 +296,7 @@ namespace GsaGHTests.Components.Results {
       output = ComponentTestHelper.GetResultOutput(comp, (int)component, p2);
 
       // Assert result values
+      Assert.Equal(expectedP2.Count, output.Count);
       for (int i = 0; i < output.Count; i++) {
         double perm = output[i].As(Unit(component));
         Assert.Equal(expectedP2[i], perm, DoubleComparer.Default);

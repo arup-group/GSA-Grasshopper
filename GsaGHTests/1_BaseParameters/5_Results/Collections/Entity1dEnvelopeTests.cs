@@ -5,6 +5,8 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 
+using Double6 = GsaAPI.Double6;
+
 using GsaGH.Helpers;
 using GsaGH.Helpers.GsaApi;
 using GsaGH.Parameters.Results;
@@ -20,13 +22,40 @@ namespace GsaGHTests.Parameters.Results {
   [Collection("GrasshopperFixture collection")]
   public class Entity1dEnvelopeTests {
     [Theory]
-    [ClassData(typeof(TestDataGenerator))]
-    public void Element1dDisplacementsEnvelopeTest(
-      ResultVector6 component, EnvelopeMethod envelope) {
+    [InlineData(EnvelopeMethod.Minimum, -5, -6)]
+    [InlineData(EnvelopeMethod.Maximum, 7, 4)]
+    [InlineData(EnvelopeMethod.Absolute, 7, 6)]
+    [InlineData(EnvelopeMethod.SignedAbsolute, 7, -6)]
+    public void InMemoryDisplacementPermutations(EnvelopeMethod envelope, double first, double second) {
+      var subset = new Dictionary<int, IList<IEntity1dQuantity<IDisplacement>>> {
+        [11] = new List<IEntity1dQuantity<IDisplacement>> {
+          Displacements(-5, 4), Displacements(2, 9), Displacements(7, -6)
+        },
+        [23] = new List<IEntity1dQuantity<IDisplacement>> {
+          Displacements(4, -5), Displacements(9, 2), Displacements(-6, 7)
+        },
+      };
+      Func<IDisplacement, IQuantity> selector = x => x.X.ToUnit(LengthUnit.Meter);
+      var values = ResultsUtility.GetResultComponent(subset, selector, new List<int> { 3, 1 }, envelope);
+      Assert.Equal(2, values.Count);
+      Assert.Equal(new[] { first, second }, values[11].Select(x => x.Value));
+      Assert.Equal(new[] { second, first }, values[23].Select(x => x.Value));
+      Assert.Equal(new[] { 2.0, 9.0 }, ResultsUtility.GetResultComponent(
+        subset, selector, new List<int> { 2 }, envelope)[11].Select(x => x.Value));
+      Assert.Equal(new[] { -5.0, 4.0 }, ResultsUtility.GetResultComponent(
+        subset, selector, null, envelope)[11].Select(x => x.Value));
+    }
+
+    private static IEntity1dQuantity<IDisplacement> Displacements(double first, double second) {
+      return new Entity1dDisplacement(
+        new List<Double6> { new Double6(first, 0, 0, 0, 0, 0), new Double6(second, 0, 0, 0, 0, 0) }.AsReadOnly(),
+        new List<double> { 0, 1 }.AsReadOnly());
+    }
+
+    [Fact]
+    public void Element1dDisplacementsEnvelopeTest() {
       // Assemble
       var result = (GsaResult)GsaResultTests.CombinationCaseResult(GsaFile.SteelDesignComplex, 4);
-      List<double> expectedP1 = ExpectedDisplacementC4p1Values(component);
-      List<double> expectedP2 = ExpectedDisplacementC4p2Values(component);
       int positionsCount = 4;
 
       // Act
@@ -34,27 +63,29 @@ namespace GsaGHTests.Parameters.Results {
       IEntity1dResultSubset<IDisplacement, ResultVector6<Entity1dExtremaKey>> resultSet
         = result.Element1dDisplacements.ResultSubset(elementIds, positionsCount);
 
-      ConcurrentDictionary<int, IList<IQuantity>> values = ResultsUtility.GetResultComponent(resultSet.Subset, DisplacementSelector(component), result.SelectedPermutationIds, envelope);
+      foreach (object[] test in new TestDataGenerator()) {
+        var component = (ResultVector6)test[0];
+        var envelope = (EnvelopeMethod)test[1];
+        List<double> expectedP1 = ExpectedDisplacementC4p1Values(component);
+        List<double> expectedP2 = ExpectedDisplacementC4p2Values(component);
+        ConcurrentDictionary<int, IList<IQuantity>> values = ResultsUtility.GetResultComponent(resultSet.Subset, DisplacementSelector(component), result.SelectedPermutationIds, envelope);
 
-      int i = 0;
-      foreach (int elementId in elementIds) {
-        IEnumerable<int> positions = Enumerable.Range(0, positionsCount);
-        foreach (int position in positions) {
-          double expected = TestsResultHelper.Envelope(expectedP1[i], expectedP2[i++], envelope);
-          double actual = values[elementId][position].Value;
-          Assert.Equal(expected, actual, DoubleComparer.Default);
+        int i = 0;
+        foreach (int elementId in elementIds) {
+          IEnumerable<int> positions = Enumerable.Range(0, positionsCount);
+          foreach (int position in positions) {
+            double expected = TestsResultHelper.Envelope(expectedP1[i], expectedP2[i++], envelope);
+            double actual = values[elementId][position].Value;
+            Assert.Equal(expected, actual, DoubleComparer.Default);
+          }
         }
       }
     }
 
-    [Theory]
-    [ClassData(typeof(TestDataGenerator))]
-    public void Element1dForcesAndMomentsEnvelopeTest(
-      ResultVector6 component, EnvelopeMethod envelope) {
+    [Fact]
+    public void Element1dForcesAndMomentsEnvelopeTest() {
       // Assemble
       var result = (GsaResult)GsaResultTests.CombinationCaseResult(GsaFile.SteelDesignComplex, 4);
-      List<double> expectedP1 = ExpectedForcesAndMomentsC4p1Values(component);
-      List<double> expectedP2 = ExpectedForcesAndMomentsC4p2Values(component);
       int positionsCount = 5;
 
       // Act
@@ -62,15 +93,21 @@ namespace GsaGHTests.Parameters.Results {
       IEntity1dResultSubset<IInternalForce, ResultVector6<Entity1dExtremaKey>> resultSet
         = result.Element1dInternalForces.ResultSubset(elementIds, positionsCount);
 
-      ConcurrentDictionary<int, IList<IQuantity>> values = ResultsUtility.GetResultComponent(resultSet.Subset, ForceSelector(component), result.SelectedPermutationIds, envelope);
+      foreach (object[] test in new TestDataGenerator()) {
+        var component = (ResultVector6)test[0];
+        var envelope = (EnvelopeMethod)test[1];
+        List<double> expectedP1 = ExpectedForcesAndMomentsC4p1Values(component);
+        List<double> expectedP2 = ExpectedForcesAndMomentsC4p2Values(component);
+        ConcurrentDictionary<int, IList<IQuantity>> values = ResultsUtility.GetResultComponent(resultSet.Subset, ForceSelector(component), result.SelectedPermutationIds, envelope);
 
-      int i = 0;
-      foreach (int elementId in elementIds) {
-        IEnumerable<int> positions = Enumerable.Range(0, positionsCount);
-        foreach (int position in positions) {
-          double expected = TestsResultHelper.Envelope(expectedP1[i], expectedP2[i++], envelope);
-          double actual = values[elementId][position].Value;
-          Assert.Equal(expected, actual, DoubleComparer.Default);
+        int i = 0;
+        foreach (int elementId in elementIds) {
+          IEnumerable<int> positions = Enumerable.Range(0, positionsCount);
+          foreach (int position in positions) {
+            double expected = TestsResultHelper.Envelope(expectedP1[i], expectedP2[i++], envelope);
+            double actual = values[elementId][position].Value;
+            Assert.Equal(expected, actual, DoubleComparer.Default);
+          }
         }
       }
     }
