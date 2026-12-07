@@ -17,6 +17,9 @@ using GsaGHTests.Parameters.Results;
 
 using Newtonsoft.Json.Linq;
 
+using OasysGH.Units;
+using OasysGH.Units.Helpers;
+
 using OasysUnits;
 using OasysUnits.Units;
 
@@ -24,8 +27,13 @@ using Xunit;
 
 namespace GsaGHTests.Components.Results {
   [Collection("GrasshopperFixture collection")]
-  public class NodalForcesAndMomentsTests {
+  public class NodalForcesAndMomentsTests : IClassFixture<NodeResultTestFixture> {
     private static readonly string NodeList = "442";
+    private readonly NodeResultTestFixture _results;
+
+    public NodalForcesAndMomentsTests(NodeResultTestFixture results) {
+      _results = results;
+    }
 
     [Fact]
     public void InvalidInputErrorTests() {
@@ -36,9 +44,30 @@ namespace GsaGHTests.Components.Results {
     }
 
     [Fact]
+    public void SelectedForceAndMomentUnitsAreProjected() {
+      var comp = new GsaGH.Components.NodalForcesAndMoments();
+      int forceIndex = UnitsHelper.GetFilteredAbbreviations(EngineeringUnits.Force)
+        .IndexOf(Force.GetAbbreviation(ForceUnit.Newton));
+      int momentIndex = UnitsHelper.GetFilteredAbbreviations(EngineeringUnits.Moment)
+        .IndexOf(Moment.GetAbbreviation(MomentUnit.NewtonMeter));
+      Assert.True(forceIndex >= 0 && momentIndex >= 0);
+      comp.SetSelected(0, forceIndex);
+      comp.SetSelected(1, momentIndex);
+      ComponentTestHelper.SetInput(comp, new GsaResultGoo(_results.Analysis(GsaFile.SteelDesignComplex, 1)));
+      ComponentTestHelper.SetInput(comp, NodeList, 1);
+      List<IQuantity> forces = ComponentTestHelper.GetResultOutput(comp, 0);
+      List<IQuantity> moments = ComponentTestHelper.GetResultOutput(comp, 4);
+      Assert.Equal(4, forces.Count);
+      Assert.Equal(4, moments.Count);
+      Assert.All(forces, value => Assert.Equal(ForceUnit.Newton, value.Unit));
+      Assert.All(moments, value => Assert.Equal(MomentUnit.NewtonMeter, value.Unit));
+      Assert.Equal(NodalForcesAndMomentsA1.XInKiloNewtons()[0], forces[0].Value / 1000, 1);
+    }
+
+    [Fact]
     public void NodeReactionForceNodeIdsFromAnalysisCaseTest() {
       // Assemble
-      var result = (GsaResult)GsaResultTests.AnalysisCaseResult(GsaFile.SteelDesignComplex, 1);
+      var result = _results.Analysis(GsaFile.SteelDesignComplex, 1);
 
       // Act
       ReadOnlyCollection<int> nodeIds = result.NodeIds(NodeList);
@@ -72,7 +101,7 @@ namespace GsaGHTests.Components.Results {
     [Fact]
     public void NodeReactionForceNodeIdsFromcombinationCaseTest() {
       // Assemble
-      var result = (GsaResult)GsaResultTests.CombinationCaseResult(GsaFile.SteelDesignComplex, 1, new List<int>() { 1 });
+      var result = _results.Combination(GsaFile.SteelDesignComplex, 1, new List<int>() { 1 });
 
       // Act
       ReadOnlyCollection<int> nodeIds = result.NodeIds(NodeList);
@@ -114,7 +143,7 @@ namespace GsaGHTests.Components.Results {
     [InlineData(ResultVector6.Xxyyzz)]
     public void NodeReactionForceValuesFromAnalysisCaseTest(ResultVector6 component) {
       // Assemble
-      var result = (GsaResult)GsaResultTests.AnalysisCaseResult(GsaFile.SteelDesignComplex, 1);
+      var result = _results.Analysis(GsaFile.SteelDesignComplex, 1);
       List<double> expected = ExpectedAnalysisCaseValues(component);
 
       // Act
@@ -124,6 +153,7 @@ namespace GsaGHTests.Components.Results {
       List<IQuantity> output = ComponentTestHelper.GetResultOutput(comp, (int)component);
 
       // Assert
+      Assert.Equal(expected.Count, output.Count);
       int i = 0;
       foreach (IQuantity value in output) {
         double x = value.As(Unit(component));
@@ -142,7 +172,7 @@ namespace GsaGHTests.Components.Results {
     [InlineData(ResultVector6.Xxyyzz)]
     public void NodeReactionForceValuesFromCombinationCaseTest(ResultVector6 component) {
       // Assemble
-      var result = (GsaResult)GsaResultTests.CombinationCaseResult(GsaFile.SteelDesignComplex, 1, new List<int>() { 1 });
+      var result = _results.Combination(GsaFile.SteelDesignComplex, 1, new List<int>() { 1 });
       List<double> expected = ExpectedCombinationCaseValues(component);
 
       // Act
@@ -152,9 +182,10 @@ namespace GsaGHTests.Components.Results {
       List<IQuantity> output = ComponentTestHelper.GetResultOutput(comp, (int)component);
 
       // Assert
+      Assert.Equal(expected.Count, output.Count);
       for (int i = 0; i < output.Count; i++) {
         double perm = output[i].As(Unit(component));
-        Assert.Equal(expected[i++], perm, 1);
+        Assert.Equal(expected[i], perm, 1);
       }
     }
 
