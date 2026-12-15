@@ -121,10 +121,9 @@ namespace GsaGH {
 
       // this is a temporary fix for TDA
       // needs more investigation!
-      if (!_underTest) {
-        if (Assembly.GetEntryAssembly() != null && !Assembly.GetEntryAssembly().FullName.Contains("compute.geometry")) {
-          Assembly.LoadFile(PluginPath + MicrosoftDataSqliteDll);
-        }
+      Assembly entryAssembly = Assembly.GetEntryAssembly();
+      if (!_underTest && entryAssembly != null && !entryAssembly.FullName.Contains("compute.geometry")) {
+        Assembly.LoadFile(PluginPath + MicrosoftDataSqliteDll);
       }
 
       SetInstances();
