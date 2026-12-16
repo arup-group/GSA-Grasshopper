@@ -85,7 +85,6 @@ namespace GsaGH {
     public static string PluginPath => pluginPath ??= TryFindPluginPath("GSA.gha");
     public static string InstallPath => InstallationFolder.GetPath;
     private static string GsaApiDllFullPath => Path.Combine(InstallPath, _GsaApiDllFileName);
-    private static string SystemDataSqliteDll => @"\System.Data.SQLite.dll";
     // MESSAGES
     private static string GsaghRequiresGsaToBeInstalledMessage
       => $"{PluginName} requires {ProductName} to be installed in {InstallPath}"
@@ -117,13 +116,6 @@ namespace GsaGH {
 
       if (!TryToLoadGsaDll()) {
         return GH_LoadingInstruction.Abort;
-      }
-
-      // this is a temporary fix for TDA
-      // needs more investigation!
-      Assembly entryAssembly = Assembly.GetEntryAssembly();
-      if (!_underTest && entryAssembly != null && !entryAssembly.FullName.Contains("compute.geometry")) {
-        Assembly.LoadFile(PluginPath + SystemDataSqliteDll);
       }
 
       SetInstances();
